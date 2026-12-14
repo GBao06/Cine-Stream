@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "457509355988",
+    "project_id": "cinestream-31863",
+    "storage_bucket": "cinestream-31863.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:457509355988:android:3e09e73c15d90c3f331641",
+        "android_client_info": {
+          "package_name": "com.example.cinestream"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDn8hS2q-PzpUodAgAdw3L8xrwMFyPnDsY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
