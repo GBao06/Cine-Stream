@@ -1,113 +1,110 @@
-import 'package:cinestream/data/api/auth_client.dart';
 import 'package:cinestream/data/models/user_model.dart';
-import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-/// Authentication using https://dummyjson.com (no Firebase).
-///
-/// Test accounts: username `emilys` / password `emilyspass`
-/// (see https://dummyjson.com/users for more).
+/// Authentication using Firebase Authentication.
 class AuthServises {
-  /// Access token lifetime requested from DummyJSON.
-  static const int tokenLifetimeMinutes = 60;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  final AuthClient _authClient = AuthClient();
+  UserModel _toUserModel(User user, {String? fallbackName}) {
+    final email = user.email ?? '';
+    final displayName = (user.displayName?.trim().isNotEmpty ?? false)
+        ? user.displayName!.trim()
+        : (fallbackName?.trim().isNotEmpty ?? false)
+        ? fallbackName!.trim()
+        : email.split('@').first;
+
+    return UserModel(
+      uid: user.uid,
+      email: email,
+      username: email.split('@').first,
+      firstName: displayName,
+      lastName: '',
+      gender: '',
+      image: user.photoURL ?? '',
+    );
+  }
+
+  UserModel? getCurrentUser() {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    return _toUserModel(user);
+  }
 
   Future<UserModel?> login({
-    required String username,
+    required String email,
     required String password,
   }) async {
     try {
-      final response = await _authClient.postData(
-        '/auth/login',
-        body: {
-          'username': username.trim(),
-          'password': password,
-          'expiresInMins': tokenLifetimeMinutes,
-        },
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
       );
-
-      if (response.statusCode == 200 && response.data is Map) {
-        return UserModel.fromJson(Map<String, dynamic>.from(response.data));
+      final user = credential.user;
+      if (user == null) {
+        throw 'Login failed. Please try again.';
       }
-      throw 'Login failed. Please try again.';
-    } on DioException catch (e) {
-      final data = e.response?.data;
-      final serverMessage = data is Map ? data['message']?.toString() : null;
-      if (e.response?.statusCode == 400) {
-        throw serverMessage ?? 'Invalid username or password.';
-      }
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.connectionTimeout) {
-        throw 'No internet connection. Please try again.';
-      }
-      throw 'Login failed: ${serverMessage ?? e.message ?? 'Unknown error'}';
+      return _toUserModel(user);
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
     } catch (e) {
       throw e.toString();
     }
   }
 
-  /// Gets a new access token using the refresh token.
-  /// Returns the updated user, or `null` if the server rejected the refresh
-  /// token (session really expired). Throws on network errors so the caller
-  /// can keep the user logged in while offline.
-  Future<UserModel?> refreshSession(UserModel user) async {
-    if (user.refreshToken.isEmpty) return null;
-    try {
-      final response = await _authClient.postData(
-        '/auth/refresh',
-        body: {
-          'refreshToken': user.refreshToken,
-          'expiresInMins': tokenLifetimeMinutes,
-        },
-      );
-      if (response.statusCode == 200 && response.data is Map) {
-        final data = Map<String, dynamic>.from(response.data);
-        user.accessToken = data['accessToken']?.toString() ?? user.accessToken;
-        user.refreshToken =
-            data['refreshToken']?.toString() ?? user.refreshToken;
-        return user;
-      }
-      return null;
-    } on DioException catch (e) {
-      final code = e.response?.statusCode;
-      if (code == 400 || code == 401 || code == 403) return null;
-      rethrow; // network problem: not a reason to log the user out
-    }
-  }
-
-  /// DummyJSON does not persist new users: `/users/add` only simulates
-  /// creating one. So registration here is a demo and the new account
-  /// can NOT be used to log in afterwards.
   Future<UserModel?> signup({
     required String emailAddress,
     required String password,
     required String fullName,
   }) async {
     try {
-      final response = await _authClient.postData(
-        '/users/add',
-        body: {
-          'firstName': fullName.trim(),
-          'lastName': '',
-          'email': emailAddress.trim(),
-          'username': emailAddress.trim().split('@').first,
-          'password': password,
-        },
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: emailAddress.trim(),
+        password: password,
       );
-
-      if ((response.statusCode == 200 || response.statusCode == 201) &&
-          response.data is Map) {
-        return UserModel.fromJson(Map<String, dynamic>.from(response.data));
+      final user = credential.user;
+      if (user == null) {
+        throw 'Registration failed. Please try again.';
       }
-      throw 'Registration failed. Please try again.';
-    } on DioException catch (e) {
-      throw 'Registration failed: ${e.message ?? 'Unknown error'}';
+      final trimmedName = fullName.trim();
+      if (trimmedName.isNotEmpty) {
+        await user.updateDisplayName(trimmedName);
+        await user.reload();
+      }
+      return _toUserModel(
+        _auth.currentUser ?? user,
+        fallbackName: trimmedName,
+      );
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
     } catch (e) {
       throw e.toString();
     }
   }
 
   Future<void> signOut() async {
-    // Nothing to do on the server; local data is cleared by UserProvider.
+    await _auth.signOut();
+  }
+
+  String _mapAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Invalid email or password.';
+      case 'email-already-in-use':
+        return 'An account already exists with this email.';
+      case 'weak-password':
+        return 'Password is too weak (at least 6 characters).';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later.';
+      case 'network-request-failed':
+        return 'No internet connection. Please try again.';
+      default:
+        return e.message ?? 'Authentication failed. Please try again.';
+    }
   }
 }

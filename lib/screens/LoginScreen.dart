@@ -117,16 +117,16 @@ class LoginScreen extends StatelessWidget {
                             children: [
                               TextFormField(
                                 controller: userProvider.loginEmailController,
-
+                                keyboardType: TextInputType.emailAddress,
                                 style: TextStyle(color: Colors.white),
                                 decoration: InputDecoration(
-                                  labelText: "Username",
+                                  labelText: "Email",
                                   labelStyle: TextStyle(
                                     color: Color.fromARGB(68, 255, 255, 255),
                                   ),
                                   floatingLabelBehavior: .never,
                                   prefixIcon: const Icon(
-                                    Icons.person,
+                                    Icons.email,
                                     color: Color(0xffFFCD30),
                                   ),
                                   filled: true,
@@ -161,7 +161,12 @@ class LoginScreen extends StatelessWidget {
                                   ),
                                 ),
                                 validator: FormBuilderValidators.compose([
-                                  FormBuilderValidators.required(errorText: 'Username is required'),
+                                  FormBuilderValidators.required(
+                                    errorText: 'Email is required',
+                                  ),
+                                  FormBuilderValidators.email(
+                                    errorText: 'Please enter a valid email',
+                                  ),
                                 ]),
                               ),
                               const SizedBox(height: 30),

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cinestream/data/models/user_model.dart';
 import 'package:cinestream/data/services/auth_services.dart';
 import 'package:cinestream/providers/navBar_provider.dart';
@@ -57,11 +55,10 @@ class UserProvider with ChangeNotifier {
       notifyListeners();
       try {
         final loggedInUser = await authServises.login(
-          username: loginEmailController.text,
+          email: loginEmailController.text,
           password: loginPasswordController.text,
         );
         if (loggedInUser != null) {
-          await _saveSession(loggedInUser);
           userModel = loggedInUser;
           if (context.mounted) {
             Navigator.pushReplacement(
@@ -95,7 +92,7 @@ class UserProvider with ChangeNotifier {
             clearControllers();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Demo sign-up done (DummyJSON does not save new users). Log in with e.g. emilys / emilyspass.'),
+                content: Text('Account created successfully! Please log in.'),
               ),
             );
             Navigator.pop(context);
@@ -109,99 +106,25 @@ class UserProvider with ChangeNotifier {
     }
   }
 
-  UserProvider() {
-    loadData();
-  }
-
-  Future<void> _saveSession(UserModel user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final expiry = DateTime.now().add(
-      const Duration(minutes: AuthServises.tokenLifetimeMinutes),
-    );
-    await prefs.setBool('isLogin', true);
-    await prefs.setString('userData', jsonEncode(user.toJson()));
-    await prefs.setInt('tokenExpiry', expiry.millisecondsSinceEpoch);
-  }
-
-  Future<void> _clearSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('isLogin');
-    await prefs.remove('userData');
-    await prefs.remove('tokenExpiry');
-    await prefs.remove('favorite_movies');
-    userModel = null;
-    notifyListeners();
-  }
-
-  /// Called at app start. Returns true if the user should go to Home.
-  /// - token still valid -> true
-  /// - token expired -> try to refresh it; if the server rejects the
-  ///   refresh token the session is cleared and false is returned
-  /// - offline while expired -> stay logged in (true)
   Future<bool> restoreSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString('userData');
-    if (!(prefs.getBool('isLogin') ?? false) || data == null) return false;
-
-    UserModel user;
-    try {
-      user = UserModel.fromJson(jsonDecode(data));
-    } catch (_) {
-      await _clearSession();
-      return false;
-    }
-
-    final expiry = prefs.getInt('tokenExpiry') ?? 0;
-    if (DateTime.now().millisecondsSinceEpoch < expiry) {
-      userModel = user;
-      notifyListeners();
-      return true;
-    }
-
-    try {
-      final refreshed = await authServises.refreshSession(user);
-      if (refreshed == null) {
-        await _clearSession();
-        return false;
-      }
-      await _saveSession(refreshed);
-      userModel = refreshed;
-      notifyListeners();
-      return true;
-    } catch (_) {
-      userModel = user; // offline: keep session, retry next launch
-      notifyListeners();
-      return true;
-    }
+    userModel = authServises.getCurrentUser();
+    notifyListeners();
+    return userModel != null;
   }
+
   Future<void> logout(BuildContext context) async {
     final navProvider = Provider.of<NavProvider>(context, listen: false);
     await authServises.signOut();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('isLogin');
-    await prefs.remove('userData');
-    await prefs.remove('tokenExpiry');
     await prefs.remove('favorite_movies');
     userModel = null;
     notifyListeners();
     if (context.mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => LoginScreen()),
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
       navProvider.changeIndex(0);
-    }
-  }
-
-  Future loadData() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    String? data = prefs.getString("userData");
-    if (data != null) {
-      dynamic da = jsonDecode(data);
-      userModel = UserModel.fromJson(da);
-      notifyListeners();
-    } else {
-      userModel = null;
     }
   }
 
