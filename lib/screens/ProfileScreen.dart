@@ -82,7 +82,7 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: 5),
 
                     Text(
-                      userProvider.userModel!.email,
+                      userProvider.userModel?.email ?? '',
                       style: TextStyle(
                         color: Colors.white.withOpacity(0.5),
                         fontSize: 14,

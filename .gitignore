@@ -12,7 +12,7 @@
 .swiftpm/
 migrate_working_dir/
 .vscode
-lib/data/api/constants.dart
+.env.json
 *.jks
 *.keystore
 key.properties

@@ -30,14 +30,12 @@ class MovieScreen extends StatelessWidget {
               actions: [
                 IconButton(
                   onPressed: () {
-                    Provider.of<FavoriteProvider>(
+                    final favProvider = Provider.of<FavoriteProvider>(
                       context,
                       listen: false,
-                    ).toggleFavorite(movie);
-                    if (Provider.of<FavoriteProvider>(
-                      context,
-                      listen: false,
-                    ).favorites.contains(movie)) {
+                    );
+                    favProvider.toggleFavorite(movie);
+                    if (favProvider.isFavorite(movie.id)) {
                       CustomToast.show(
                         status: ToastStatus.addedToFavorite,
                         context,
@@ -90,28 +88,40 @@ class MovieScreen extends StatelessWidget {
                             stops: [0.7, 1.0],
                           ).createShader(bounds);
                         },
-                        child: CachedNetworkImage(
-                          imageUrl:
-                              ApiEndpoints().BackdropBaseUrl + movie.backdropPath,
-                          height: 450,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          progressIndicatorBuilder: (context, url, progress) =>
-                              const Center(
-                                child: CircularProgressIndicator(
-                                  color: Color(0xffFFCD30),
+                        child: movie.backdropPath.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl:
+                                    ApiEndpoints().BackdropBaseUrl +
+                                    movie.backdropPath,
+                                height: 450,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                progressIndicatorBuilder:
+                                    (context, url, progress) => const Center(
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xffFFCD30),
+                                      ),
+                                    ),
+                                errorWidget: (context, url, error) => Container(
+                                  height: 350,
+                                  color: Colors.black26,
+                                  child: const Icon(
+                                    Icons.error,
+                                    color: Colors.amber,
+                                    size: 50,
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                height: 350,
+                                width: double.infinity,
+                                color: Colors.black26,
+                                child: const Icon(
+                                  Icons.movie,
+                                  color: Colors.amber,
+                                  size: 50,
                                 ),
                               ),
-                          errorWidget: (context, url, error) => Container(
-                            height: 350,
-                            color: Colors.black26,
-                            child: const Icon(
-                              Icons.error,
-                              color: Colors.amber,
-                              size: 50,
-                            ),
-                          ),
-                        ),
                       ),
                     ),
                   ),
